@@ -212,6 +212,41 @@ alone. The directive does not reach the bytecode either way — building with it
 raised to 1.25.7 produces a byte-identical module — so there is no reason to
 raise it.
 
+## Three builds
+
+One source, three builds:
+
+| Build | Tags | For |
+|---|---|---|
+| default | none | a token whose owner can pause it |
+| no pause | `nopause` | a token its owner can list on the router. `pause`, `unpause` and `isPaused` do not exist |
+| migration | `nopause migration` | a token that moves over from Hive Engine |
+
+A router and a node recognise a build by its hash, so build with the same tools: tinygo 0.39.0, go 1.25.10, `GOWORK=off`.
+
+```sh
+F="-gc=custom -scheduler=none -panic=trap -no-debug -target=wasm-unknown"
+GOWORK=off tinygo build $F -o main.wasm ./contract
+GOWORK=off tinygo build $F -tags nopause -o token-nopause.wasm ./contract
+GOWORK=off tinygo build $F -tags "nopause migration" -ldflags "-X main.listContract=vsc1..." -o token-migration.wasm ./contract
+```
+
+The migration build carries the address of the Hive Engine list contract. Without it `init_migration` refuses.
+
+### The migration build
+
+It has no `init`. The name, symbol, decimals and supply come from the list contract, not from the caller.
+
+1. `init_migration` `{name}|{root}`: the owner, active key. Claims the name. The root is the head of the hash chain over the holder list.
+2. `migrate_mint` `{next hash}|{account}:{amount},...`: anyone, any key, but not through another contract. It takes only the next batch of that list. A call that runs out of RC changes nothing and can be sent again.
+3. `finalize`: the owner, active key, after the last batch. The token is live.
+
+`cancel_migration` ends an unfinished migration for good and frees the name.
+
+Until `finalize` no transfer, mint, burn or change of owner works, and the router does not list the token. After it, it is the no-pause token.
+
+The migration is tested together with the list contract and the router in the he-migration repo.
+
 ## Test
 
 ```bash
