@@ -247,6 +247,15 @@ Until `finalize` no transfer, mint, burn or change of owner works, and the route
 
 The migration is tested together with the list contract and the router in the he-migration repo.
 
+### Rewards for stakers
+
+Both builds without a pause have two more calls (`contract/reward.go`). They print new tokens for the stakers of a staking contract (he-migration, `stake`) on a schedule the owner sets.
+
+- `set_reward` `{staking contract id}|{amount}|{hours}`: the owner, active key. That many base units every 1 to 720 hours, all stakers together. 0 ends it; what was printed until then stays theirs.
+- `pay_reward` `{address}|{amount}`: only a contract `set_reward` named. Pays at most what the schedule has come to and what the max supply leaves, and answers how much it paid.
+
+State: `rw|{staking contract id}` = `{amount}|{seconds}|{since}|{before}|{paid}`. Tested with the staking contract in the he-migration repo.
+
 ## Test
 
 ```bash
@@ -276,6 +285,7 @@ magi_token/
 │   ├── internal.go        # Internal helper functions
 │   ├── types.go           # Type definitions
 │   ├── types_tinyjson.go  # JSON serialization (tinyjson)
+│   ├── reward.go          # Rewards for stakers (builds without a pause)
 │   └── events.go          # Event emission
 ├── sdk/                   # VSC SDK bindings
 ├── test/
