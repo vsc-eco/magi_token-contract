@@ -59,6 +59,10 @@ func printed(row []string, now int64) *big.Int {
 // SetReward says what the stakers of a staking contract earn from now on: {amount}
 // new tokens every {hours}, shared by all of them. 0 ends it. What they have earned
 // until now stays theirs. Only the token's owner.
+//
+// The staking contract gets a turn in this call, to count until now. One whose code went
+// bad can use it to refuse, or to burn all the RC. Hours 0 (with amount 0) ends the
+// reward without that turn, so it can always be ended.
 // Payload: "{staking contract id}|{amount in base units}|{hours}"
 //
 //go:wasmexport set_reward
@@ -79,6 +83,10 @@ func SetReward(payload *string) *string {
 		sdk.Abort("The amount must be a number of base units within the max supply")
 	}
 	hours, err := strconv.ParseInt(f[2], 10, 64)
+	alone := f[1] == "0" && f[2] == "0"
+	if alone {
+		hours = 1
+	}
 	if err != nil || hours < 1 || hours > maxRewardHours {
 		sdk.Abort("The hours must be 1 to 720")
 	}
@@ -90,10 +98,12 @@ func SetReward(payload *string) *string {
 	sdk.StateSetObject(keyReward+f[0], strings.Join([]string{f[1], strconv.FormatInt(hours*3600, 10), strconv.FormatInt(now, 10), before, paid}, "|"))
 	// The staking contract counts by a copy of the schedule. It takes the new one over in
 	// this same call: counted late, a raise would go to whoever stakes just before.
-	self := *sdk.GetEnvKey("contract.id")
-	if p := sdk.ContractStateGet(f[0], "p|"+self); p != nil {
-		if pool := strings.SplitN(*p, "|", 4); len(pool) == 4 && pool[2] == "1" {
-			sdk.ContractCall(f[0], "sync_reward", self, nil)
+	if !alone {
+		self := *sdk.GetEnvKey("contract.id")
+		if p := sdk.ContractStateGet(f[0], "p|"+self); p != nil {
+			if pool := strings.SplitN(*p, "|", 4); len(pool) == 4 && pool[2] == "1" {
+				sdk.ContractCall(f[0], "sync_reward", self, nil)
+			}
 		}
 	}
 	sdk.Log("reward|" + f[0] + "|" + f[1] + "|" + strconv.FormatInt(hours, 10))
