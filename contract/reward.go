@@ -69,7 +69,8 @@ func printed(row []string, now int64) *big.Int {
 //
 // The staking contract gets a turn in this call, to count until now. One whose code went
 // bad can use it to refuse, or to burn all the RC. Hours 0 (with amount 0) ends the
-// reward without that turn, so it can always be ended.
+// reward without that turn, so it can always be ended. Only for that: a sound one would
+// go on sharing out by its copy until somebody calls sync_reward there.
 // Payload: "{staking contract id}|{amount in base units}|{hours}"
 //
 //go:wasmexport set_reward
