@@ -88,6 +88,14 @@ func SetReward(payload *string) *string {
 		before, paid = printed(row, now).String(), row[4]
 	}
 	sdk.StateSetObject(keyReward+f[0], strings.Join([]string{f[1], strconv.FormatInt(hours*3600, 10), strconv.FormatInt(now, 10), before, paid}, "|"))
+	// The staking contract counts by a copy of the schedule. It takes the new one over in
+	// this same call: counted late, a raise would go to whoever stakes just before.
+	self := *sdk.GetEnvKey("contract.id")
+	if p := sdk.ContractStateGet(f[0], "p|"+self); p != nil {
+		if pool := strings.SplitN(*p, "|", 4); len(pool) == 4 && pool[2] == "1" {
+			sdk.ContractCall(f[0], "sync_reward", self, nil)
+		}
+	}
 	sdk.Log("reward|" + f[0] + "|" + f[1] + "|" + strconv.FormatInt(hours, 10))
 	return jsonResponse(SuccessResponse{Success: true})
 }
