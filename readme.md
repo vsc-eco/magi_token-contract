@@ -251,10 +251,10 @@ The migration is tested together with the list contract and the router in the he
 
 Both builds without a pause have two more calls (`contract/reward.go`). They print new tokens for the stakers of a staking contract (he-migration, `stake`) on a schedule the owner sets.
 
-- `set_reward` `{staking contract id}|{amount}|{hours}`: the owner, active key. That many base units every 1 to 720 hours, all stakers together. 0 ends it; what was printed until then stays theirs. The staking contract takes the change over in the same call. If its code went bad and refuses, `{staking contract id}|0|0` ends the reward without asking it.
+- `set_reward` `{staking contract id}|{amount}|{hours}`: the owner, active key. That many base units every 1 to 720 hours, all stakers together. 0 ends it; what was printed until then stays theirs. It ends by itself at what the max supply left when it was set; after a burn, set it again to go on. The staking contract takes the change over in the same call. If its code went bad and refuses, `{staking contract id}|0|0` ends the reward without asking it.
 - `pay_reward` `{address}|{amount}`: only a contract `set_reward` named. Pays at most what the schedule has come to and what the max supply leaves, and answers how much it paid.
 
-State: `rw|{staking contract id}` = `{amount}|{seconds}|{since}|{before}|{paid}`. Tested with the staking contract in the he-migration repo.
+State: `rw|{staking contract id}` = `{amount}|{seconds}|{since}|{before}|{end}|{paid}`. Tested with the staking contract in the he-migration repo.
 
 ## Test
 
