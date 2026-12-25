@@ -52,23 +52,3 @@ func getOwner() (string, bool) {
 	}
 	return *i, *i == *caller
 }
-
-// =========================
-// Pausable Functions
-// =========================
-
-// isPaused returns true if the contract is paused.
-func isPaused() bool {
-	p := sdk.StateGetObject("paused")
-	if p == nil {
-		return false
-	}
-	return *p == "1"
-}
-
-// assertNotPaused aborts execution if contract is paused.
-func assertNotPaused() {
-	if isPaused() {
-		sdk.Abort("Contract is paused")
-	}
-}
