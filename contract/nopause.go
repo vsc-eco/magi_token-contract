@@ -12,3 +12,7 @@ func assertNotPaused() {}
 
 // assertOwnerChangeable has something to say only in the migration build.
 func assertOwnerChangeable() {}
+
+// asRequested: nobody but the owner starts a reward of a token that did not come from
+// Hive Engine.
+func asRequested(_, _, _ string) bool { return false }

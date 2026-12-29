@@ -81,6 +81,49 @@ func issuerOnly() string {
 	return *caller
 }
 
+// issuerOrMover answers the issuer: the caller, or the owner when the caller is the
+// mover, the account the DAO named on the HE list contract to carry out what the issuer
+// asked for there.
+func issuerOrMover() string {
+	caller, owner := sdk.ActiveCaller(), sdk.GetEnvKey("contract.owner")
+	if isMover(caller) && owner != nil && strings.HasPrefix(*owner, "hive:") {
+		return *owner
+	}
+	return issuerOnly()
+}
+
+func onList(key string) string {
+	if v := sdk.ContractStateGet(listContract, key); v != nil {
+		return *v
+	}
+	return ""
+}
+
+func isMover(caller *string) bool {
+	m := onList("mv")
+	return m != "" && caller != nil && *caller == "hive:"+m
+}
+
+// asRequested: the mover starts a reward for the first time, exactly as the issuer's
+// request on the HE list contract says, for a staking contract that is live there. Not
+// when the token was sold since: then its new owner says what it prints.
+func asRequested(stake, units, hours string) bool {
+	name, _, _ := strings.Cut(state(keyWant), "|")
+	owner, _ := getOwner()
+	issuer, _, _ := strings.Cut(onList("r|"+name), "|")
+	if !isMover(sdk.ActiveCaller()) || state(keyReward+stake) != "" || owner != "hive:"+issuer {
+		return false
+	}
+	cfg := sdk.ContractStateGet(stake, "cfg")
+	if cfg == nil {
+		return false
+	}
+	staked, _, _ := strings.Cut(*cfg, "|")
+	want := "," + name + ":" + staked + ":" + units + ":" + hours + ","
+	return onList("s|"+staked) == stake && onList("f|"+staked) != "" &&
+		(strings.Contains(","+onList("w|"+name)+",", want) || strings.Contains(","+onList("w|"+staked)+",", want))
+}
+
 // callList calls the HE list contract, which aborts the whole call if it refuses.
 func callList(method, name string) string {
 	r := sdk.ContractCall(listContract, method, name, nil)
@@ -91,14 +134,14 @@ func callList(method, name string) string {
 }
 
 // InitMigration claims the token's name on the HE list contract and takes every
-// setting from the entry there. Payload: "{name}|{root}", the root being the
-// issuer's signature under the holder list.
+// setting from the entry there. The issuer or the mover. Payload: "{name}|{root}", the
+// root both services posted.
 //
 //go:wasmexport init_migration
 func InitMigration(payload *string) *string {
 	orAbort(listContract != "", "this build names no HE list contract")
 	orAbort(!isInit(), "Already initialized")
-	issuer := issuerOnly()
+	issuer := issuerOrMover()
 	orAbort(payload != nil, "Payload required")
 	name, root, ok := strings.Cut(*payload, "|")
 	orAbort(ok, "Payload must be name|root")
@@ -187,11 +230,11 @@ func MigrateMint(payload *string) *string {
 	return nil
 }
 
-// Finalize makes the token live. Only the issuer, only after the last batch.
+// Finalize makes the token live. The issuer or the mover, only after the last batch.
 //
 //go:wasmexport finalize
 func Finalize(_ *string) *string {
-	issuerOnly()
+	issuerOrMover()
 	orAbort(migrationState() == migDone, "the last batch is not in")
 	want := strings.Split(state(keyWant), "|")
 	stakeContract := callList("finalize", want[0])
