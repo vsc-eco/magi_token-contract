@@ -65,7 +65,7 @@ func printed(row []string, now int64) *big.Int {
 
 // SetReward says what the stakers of a staking contract earn from now on: {amount}
 // new tokens every {hours}, shared by all of them. 0 ends it. What they have earned
-// until now stays theirs. Only the token's owner.
+// until now stays theirs. Only the token's owner, or see asRequested.
 //
 // The staking contract gets a turn in this call, to count until now. One whose code went
 // bad can use it to refuse, or to burn all the RC. Hours 0 (with amount 0) ends the
@@ -77,15 +77,15 @@ func printed(row []string, now int64) *big.Int {
 func SetReward(payload *string) *string {
 	assertInit()
 	assertNotPaused()
-	if _, isOwner := getOwner(); !isOwner {
-		sdk.Abort("Must be owner to set a reward")
-	}
 	if payload == nil {
 		sdk.Abort("Payload required")
 	}
 	f := strings.Split(*payload, "|")
 	if len(f) != 3 || sdk.VerifyAddress("contract:"+f[0]) != "contract" {
 		sdk.Abort("Payload must be staking contract|amount|hours")
+	}
+	if _, isOwner := getOwner(); !isOwner && !asRequested(f[0], f[1], f[2]) {
+		sdk.Abort("Must be owner to set a reward")
 	}
 	if f[1] != "0" && !digits(f[1]) || parseBigInt(f[1]).Cmp(getMaxSupply()) > 0 {
 		sdk.Abort("The amount must be a number of base units within the max supply")
