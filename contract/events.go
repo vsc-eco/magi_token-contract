@@ -72,27 +72,3 @@ func emitOwnerChange(previousOwner, newOwner string) {
 	event.MarshalTinyJSON(&w)
 	sdk.Log(string(w.Buffer.BuildBytes()))
 }
-
-// ======================
-// Pause Events
-// ======================
-
-func emitPaused(by string) {
-	event := PausedEvent{
-		Type:       "paused",
-		Attributes: PausedAttributes{By: by},
-	}
-	w := jwriter.Writer{}
-	event.MarshalTinyJSON(&w)
-	sdk.Log(string(w.Buffer.BuildBytes()))
-}
-
-func emitUnpaused(by string) {
-	event := UnpausedEvent{
-		Type:       "unpaused",
-		Attributes: UnpausedAttributes{By: by},
-	}
-	w := jwriter.Writer{}
-	event.MarshalTinyJSON(&w)
-	sdk.Log(string(w.Buffer.BuildBytes()))
-}
